@@ -1968,5 +1968,97 @@ initBanPrefs();
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
+
+<style id="interaction-motion">
+:root{--motion-fast:140ms;--motion-normal:240ms;--motion-ease:cubic-bezier(.2,.8,.2,1)}
+button:not(:disabled),select,input[type=search],summary{
+  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,box-shadow var(--motion-normal) ease,scale var(--motion-fast) var(--motion-ease)
+}
+@media (hover:hover) and (pointer:fine){
+  button:not(:disabled):hover{filter:brightness(1.12)}
+  .appnav button:hover,.btn:hover,.pickhero:hover,.h:not(.used):hover{scale:1.025}
+}
+button:not(:disabled):active{scale:.96}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+  outline:2px solid var(--us);outline-offset:3px
+}
+.appnav button[aria-pressed=true]{animation:nav-glow 320ms var(--motion-ease)}
+@keyframes nav-glow{from{box-shadow:0 0 0 3px #e5bb7260}to{box-shadow:inset 0 0 0 1px #e5bb7240,0 0 14px #dca94b20}}
+#draftpage:not([hidden]),#seasonpage:not([hidden]),#strategypage:not([hidden]),
+#coachpage:not([hidden]),#directorpage:not([hidden]),#mappage:not([hidden]),#codexpage:not([hidden]){
+  animation:page-reveal 290ms var(--motion-ease) both
+}
+@keyframes page-reveal{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+#slotpicker[open]{animation:dialog-reveal 220ms var(--motion-ease) both}
+#slotpicker[open]::backdrop{animation:backdrop-reveal 200ms ease both}
+@keyframes dialog-reveal{from{opacity:0;scale:.96;translate:0 10px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes backdrop-reveal{from{opacity:0}to{opacity:1}}
+details>summary{transition:color var(--motion-fast) ease}
+details[open]>summary{color:var(--us)}
+[hidden]{display:none!important}
+.motion-ripple{position:fixed;pointer-events:none;z-index:9999;width:12px;height:12px;
+  border:1px solid #85c8ff99;border-radius:50%;background:#63acff25;translate:-50% -50%}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .motion-ripple{display:none!important}
+}
+</style>
+<script id="interaction-motion-script">
+(()=>{
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const animate=(el,frames,options)=>{
+    if(reduced.matches||!el.animate)return;
+    el.animate(frames,{duration:240,easing:'cubic-bezier(.2,.8,.2,1)',...options});
+  };
+  // The board is rebuilt after each draft action. Animate only changed slots.
+  const boards=['board','coachboard','directorboard'];
+  for(const id of boards){
+    const root=document.getElementById(id);if(!root)continue;
+    let previous=new Map();
+    const update=()=>{
+      const next=new Map();
+      root.querySelectorAll('.slot').forEach(el=>{
+        const key=el.dataset.g+el.dataset.i;
+        const name=el.querySelector('.nm')?.textContent||'';
+        const active=el.classList.contains('on');
+        const old=previous.get(key);next.set(key,{name,active});
+        if(!old||!el.getClientRects().length)return;
+        if(name!==old.name&&name){
+          animate(el,[{scale:'.96',filter:'brightness(1.65)'},{scale:'1',filter:'brightness(1)'}],{duration:320});
+        }else if(active&&!old.active){
+          animate(el,[{boxShadow:'0 0 0 4px #ffc85755'},{boxShadow:'0 0 0 2px #e5bb7240'}],{duration:280});
+        }
+      });
+      previous=next;
+    };
+    update();new MutationObserver(update).observe(root,{childList:true,subtree:true});
+  }
+  // Avoid replaying recommendations when a render leaves their text unchanged.
+  for(const id of ['liveadvice','tieradvice','responseadvice','directordecision','directorplan','pickgrid']){
+    const root=document.getElementById(id);if(!root)continue;
+    let signature=root.textContent;
+    new MutationObserver(()=>{
+      const text=root.textContent;if(text===signature)return;signature=text;
+      if(!root.getClientRects().length)return;
+      const cards=[...root.children].slice(0,id==='pickgrid'?0:5);
+      cards.forEach((el,i)=>animate(el,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:230,delay:i*35,fill:'backwards'}));
+    }).observe(root,{childList:true,subtree:true,characterData:true});
+  }
+  // A short pointer response survives button replacement during rendering.
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('button');if(!button||reduced.matches)return;
+    const rect=button.getBoundingClientRect();
+    const ripple=document.createElement('span');ripple.className='motion-ripple';
+    ripple.style.left=(e.detail?e.clientX:rect.left+rect.width/2)+'px';
+    ripple.style.top=(e.detail?e.clientY:rect.top+rect.height/2)+'px';
+    document.body.appendChild(ripple);
+    if(!ripple.animate){ripple.remove();return}
+    const effect=ripple.animate([{transform:'scale(.5)',opacity:.85},{transform:'scale(4)',opacity:0}],{duration:330,easing:'ease-out'});
+    effect.finished.then(()=>ripple.remove(),()=>ripple.remove());
+  },true);
+})();
+</script>
+
 </body>
 </html>
